@@ -70,6 +70,9 @@ export function useEventsFilters(): EventsFiltersApi {
       setSearchInput(search);
     }
   }, [search]);
+
+  useEffect(() => () => clearTimeout(debounceRef.current), []);
+
   const offset = Number(params.offset) || 0;
   const sortId = params.sort || "timestamp";
   const sortOrder = params.order || "desc";

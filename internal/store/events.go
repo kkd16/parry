@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/kkd16/parry/internal/check"
@@ -90,6 +91,8 @@ var allowedSortCols = map[string]string{
 	"file":         "file",
 	"workdir":      "workdir",
 }
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (s *Store) RecordEvent(e Event) error {
 	inputJSON, err := json.Marshal(e.ToolInput)
@@ -180,9 +183,12 @@ func (s *Store) ListEvents(q EventQuery) ([]EventRow, int, error) {
 		args = append(args, q.Workdir)
 	}
 	if q.Search != "" {
-		where += " AND (tool_input LIKE ? OR tool_name LIKE ? OR session LIKE ?)"
-		like := "%" + q.Search + "%"
-		args = append(args, like, like, like)
+		where += ` AND (tool_input LIKE :search ESCAPE '\' OR tool_name LIKE :search ESCAPE '\'
+			OR session LIKE :search ESCAPE '\' OR raw_name LIKE :search ESCAPE '\'
+			OR binary LIKE :search ESCAPE '\' OR file LIKE :search ESCAPE '\'
+			OR workdir LIKE :search ESCAPE '\')`
+		like := "%" + likeEscaper.Replace(q.Search) + "%"
+		args = append(args, sql.Named("search", like))
 	}
 
 	var total int

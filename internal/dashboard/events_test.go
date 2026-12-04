@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"net/url"
 	"testing"
 
 	"github.com/kkd16/parry/internal/store"
@@ -100,6 +101,18 @@ func TestHandleEvents(t *testing.T) {
 			wantOffset: 0,
 		},
 		{
+			name:       "search combines with filters and pagination",
+			seed:       fixture,
+			target:     "/api/events?tool=Bash&search=Bash&limit=1&offset=1",
+			wantLen:    1,
+			wantTotal:  2,
+			wantLimit:  1,
+			wantOffset: 1,
+			checkEvents: func(t *testing.T, events []any) {
+				require.Equal(t, "ls", events[0].(map[string]any)["binary"])
+			},
+		},
+		{
 			name:       "filter by binary",
 			seed:       fixture,
 			target:     "/api/events?binary=rm",
@@ -179,6 +192,36 @@ func TestHandleEvents(t *testing.T) {
 			if tc.checkEvents != nil {
 				tc.checkEvents(t, events)
 			}
+		})
+	}
+}
+
+func TestHandleEventsLiteralSearch(t *testing.T) {
+	srv := newTestServer(t)
+	seedEvents(t, srv.store,
+		store.Event{ToolName: "shell", Workdir: "/projects/100%"},
+		store.Event{ToolName: "file_edit", File: "/projects/draft_notes.txt"},
+		store.Event{ToolName: "file_read", RawName: "ReadFile", File: `C:\notes.txt`},
+		store.Event{ToolName: "shell", Binary: "git", File: "/projects/draft-notes.txt"},
+	)
+
+	for _, tc := range []struct {
+		search string
+		wantID float64
+	}{
+		{"draft_notes", 2},
+		{`C:\`, 3},
+		{"readfile", 3},
+		{"git", 4},
+		{"%", 1},
+	} {
+		t.Run(tc.search, func(t *testing.T) {
+			rec, body := doJSON(t, srv.routes(), "GET", "/api/events?limit=1&search="+url.QueryEscape(tc.search))
+			require.Equal(t, 200, rec.Code)
+			require.Equal(t, float64(1), body["total"])
+			events := requireJSONArray(t, body, "events")
+			require.Len(t, events, 1)
+			require.Equal(t, tc.wantID, events[0].(map[string]any)["id"])
 		})
 	}
 }

@@ -56,12 +56,14 @@ export default function EventsToolbar({
         <input
           className={clsx("search-input min-w-65", inputCls)}
           type="text"
+          aria-label="Search events"
           placeholder="search entries… (press / to focus)"
           value={filters.searchInput}
           onChange={(e) => filters.onSearchChange(e.target.value)}
         />
         <select
           className={inputCls}
+          aria-label="Filter by action"
           value={filters.values.action}
           onChange={(e) => filters.set("action", e.target.value)}
         >
@@ -73,6 +75,7 @@ export default function EventsToolbar({
         </select>
         <select
           className={inputCls}
+          aria-label="Filter by tool"
           value={filters.values.tool}
           onChange={(e) => filters.set("tool", e.target.value)}
         >
@@ -96,6 +99,7 @@ export default function EventsToolbar({
         />
         <select
           className={inputCls}
+          aria-label="Filter by time range"
           value={filters.values.time}
           onChange={(e) => filters.set("time", e.target.value)}
         >
@@ -111,6 +115,7 @@ export default function EventsToolbar({
 
         <Btn
           active={autoRefresh}
+          aria-pressed={autoRefresh}
           onClick={onToggleLive}
           title="auto-refresh every 3s"
         >

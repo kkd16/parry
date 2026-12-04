@@ -44,26 +44,24 @@ export function useEventsQuery(opts: {
   const error = fetched.key === queryKey ? fetched.error : null;
 
   useEffect(() => {
-    let cancelled = false;
+    const ctrl = new AbortController();
     (async () => {
       try {
-        const data = await getEvents(eventsQuery);
-        if (cancelled) return;
+        const data = await getEvents(eventsQuery, ctrl.signal);
+        if (ctrl.signal.aborted) return;
         setEvents(data.events ?? []);
         setTotal(data.total);
         onCountChange(data.total);
         setFetched({ key: queryKey, error: null });
       } catch (e) {
-        if (cancelled) return;
+        if (ctrl.signal.aborted) return;
         setFetched({
           key: queryKey,
           error: e instanceof Error ? e.message : "unknown error",
         });
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => ctrl.abort();
   }, [eventsQuery, queryKey, onCountChange]);
 
   const tailNewEvents = useCallback(

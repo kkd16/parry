@@ -6,20 +6,25 @@ export function shortJson(v: unknown, n = 60): string {
 }
 
 function csvEscape(v: string): string {
-  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
+  if (/[",\r\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
   return v;
 }
 
-export function downloadJson(events: Event[]) {
-  const blob = new Blob([JSON.stringify(events, null, 2)], {
-    type: "application/json",
-  });
+function download(blob: Blob, extension: "csv" | "json") {
+  const timestamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `parry-events-${new Date().toISOString().slice(0, 19)}.json`;
+  a.download = `parry-events-${timestamp}.${extension}`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function downloadJson(events: Event[]) {
+  download(
+    new Blob([JSON.stringify(events, null, 2)], { type: "application/json" }),
+    "json",
+  );
 }
 
 export function downloadCsv(events: Event[]) {
@@ -45,11 +50,5 @@ export function downloadCsv(events: Event[]) {
       .join(","),
   );
   const csv = [header, ...rows, ""].join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `parry-events-${new Date().toISOString().slice(0, 19)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  download(new Blob([csv], { type: "text/csv" }), "csv");
 }
