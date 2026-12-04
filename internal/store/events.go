@@ -41,23 +41,6 @@ type EventRow struct {
 	Workdir     string         `json:"workdir"`
 }
 
-func (ev EventRow) CanonicalTool() string {
-	switch ev.ToolName {
-	case string(check.ToolShell), string(check.ToolFileRead), string(check.ToolFileEdit):
-		return ev.ToolName
-	}
-	if ev.Binary != "" {
-		return string(check.ToolShell)
-	}
-	if _, ok := ev.ToolInput["command"].(string); ok {
-		return string(check.ToolShell)
-	}
-	if ev.File != "" {
-		return string(check.ToolFileEdit)
-	}
-	return ev.ToolName
-}
-
 func NewEvent(tc *check.ToolCall, action, mode string) Event {
 	e := Event{
 		ToolName:  string(tc.Tool),

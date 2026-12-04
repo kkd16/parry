@@ -62,25 +62,15 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// oxlint-disable-next-line react/only-export-components
 export function useCommands(): RegistryValue {
   const ctx = useContext(CommandsContext);
   if (!ctx) throw new Error("useCommands must be used inside CommandsProvider");
   return ctx;
 }
 
-/**
- * Register commands for the lifetime of a component. Pass a stable
- * dependency list — the commands re-register whenever deps change.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function useRegisterCommands(
-  commands: Command[],
-  deps: React.DependencyList,
-) {
+// oxlint-disable-next-line react/only-export-components
+export function useRegisterCommands(commands: Command[]) {
   const { register } = useCommands();
-  useEffect(() => {
-    return register(commands);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  useEffect(() => register(commands), [commands, register]);
 }

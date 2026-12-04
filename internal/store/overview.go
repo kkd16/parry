@@ -1,9 +1,10 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -76,12 +77,15 @@ func (s *Store) Overview() (*Overview, error) {
 		dayMap[d] = c
 	}
 	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating 7d rows: %w", err)
+	}
 	for i := range 7 {
 		d := startOf7d.AddDate(0, 0, i).Format("2006-01-02")
 		o.Last7d = append(o.Last7d, DayBucket{Date: d, Count: dayMap[d]})
 	}
 
-	rows, err = s.db.Query("SELECT action, COUNT(*) FROM events GROUP BY action ORDER BY 2 DESC")
+	rows, err = s.db.Query("SELECT action, COUNT(*) FROM events GROUP BY action ORDER BY 2 DESC, action")
 	if err != nil {
 		return nil, fmt.Errorf("querying actions: %w", err)
 	}
@@ -94,6 +98,9 @@ func (s *Store) Overview() (*Overview, error) {
 		o.ByAction = append(o.ByAction, ac)
 	}
 	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating action rows: %w", err)
+	}
 
 	rows, err = s.db.Query(
 		"SELECT binary, action, COUNT(*) FROM events WHERE binary != '' GROUP BY binary, action",
@@ -118,11 +125,14 @@ func (s *Store) Overview() (*Overview, error) {
 		bs.Count += c
 	}
 	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating binary rows: %w", err)
+	}
 	for _, bs := range binMap {
 		o.TopBinaries = append(o.TopBinaries, *bs)
 	}
-	sort.Slice(o.TopBinaries, func(i, j int) bool {
-		return o.TopBinaries[i].Count > o.TopBinaries[j].Count
+	slices.SortFunc(o.TopBinaries, func(a, b BinaryStat) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Binary, b.Binary))
 	})
 	if len(o.TopBinaries) > 5 {
 		o.TopBinaries = o.TopBinaries[:5]
@@ -131,7 +141,7 @@ func (s *Store) Overview() (*Overview, error) {
 	var topWd string
 	var topCount int
 	if err := s.db.QueryRow(
-		"SELECT workdir, COUNT(*) AS c FROM events WHERE workdir != '' GROUP BY workdir ORDER BY c DESC LIMIT 1",
+		"SELECT workdir, COUNT(*) AS c FROM events WHERE workdir != '' GROUP BY workdir ORDER BY c DESC, workdir LIMIT 1",
 	).Scan(&topWd, &topCount); err == nil {
 		o.TopProject = &ProjectStat{Workdir: topWd, Count: topCount}
 	} else if err != sql.ErrNoRows {

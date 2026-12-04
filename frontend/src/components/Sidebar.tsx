@@ -243,6 +243,7 @@ export default function Sidebar({
         </button>
         <button
           className="group mt-1.5 flex w-full flex-col items-start gap-1 rounded border-t border-dashed border-rule-soft px-1 pt-2 pb-1 text-left text-micro tracking-widest text-ink-mute uppercase hover:text-brass"
+          aria-label="Show keyboard shortcuts"
           onClick={onShowHelp}
         >
           <span className="inline-flex items-center gap-1.25">

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/kkd16/parry/internal/policy"
@@ -56,7 +56,7 @@ func (s *Server) handleRuleSuggestion(w http.ResponseWriter, r *http.Request) {
 }
 
 func suggestRule(ev *store.EventRow, p *policy.Policy, action policy.Action) ruleSuggestion {
-	tool := ev.CanonicalTool()
+	tool := ev.ToolName
 	switch tool {
 	case "shell":
 		return suggestShellRule(ev, p, action)
@@ -250,7 +250,7 @@ func suggestedSemanticFlags(p *policy.Policy, binary string, cmd shellparse.Comm
 	for name := range equivalents {
 		names = append(names, name)
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 
 	var out []string
 	for _, name := range names {

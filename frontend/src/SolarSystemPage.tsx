@@ -299,7 +299,7 @@ export default function SolarSystemPage({ heatmap, error }: Props) {
     ],
     [allSystems, flyToSystem, resetView, setFilterProject, zoomCentered],
   );
-  useRegisterCommands(orreryCommands, [orreryCommands]);
+  useRegisterCommands(orreryCommands);
 
   useEffect(() => {
     if (systems.length === 0) return;

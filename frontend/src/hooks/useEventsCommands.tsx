@@ -106,5 +106,5 @@ export function useEventsCommands({
       setDensity,
     ],
   );
-  useRegisterCommands(cmds, [cmds]);
+  useRegisterCommands(cmds);
 }

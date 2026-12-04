@@ -6,7 +6,7 @@ export function shortJson(v: unknown, n = 60): string {
 }
 
 function csvEscape(v: string): string {
-  if (/[",\r\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
+  if (/[",\r\n]/.test(v)) return `"${v.replaceAll('"', '""')}"`;
   return v;
 }
 
@@ -28,7 +28,7 @@ export function downloadJson(events: Event[]) {
 }
 
 export function downloadCsv(events: Event[]) {
-  const cols: (keyof Event)[] = [
+  const cols = [
     "timestamp",
     "tool_name",
     "raw_name",
@@ -39,15 +39,10 @@ export function downloadCsv(events: Event[]) {
     "workdir",
     "file",
     "session",
-  ];
+  ] as const satisfies readonly (keyof Event)[];
   const header = cols.join(",");
   const rows = events.map((e) =>
-    cols
-      .map((c) => {
-        const v = e[c];
-        return csvEscape(typeof v === "string" ? v : String(v ?? ""));
-      })
-      .join(","),
+    cols.map((column) => csvEscape(e[column] ?? "")).join(","),
   );
   const csv = [header, ...rows, ""].join("\n");
   download(new Blob([csv], { type: "text/csv" }), "csv");

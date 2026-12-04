@@ -102,7 +102,7 @@ export function ToastsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// oxlint-disable-next-line react/only-export-components
 export function useToast(): Ctx {
   const ctx = useContext(ToastsContext);
   if (!ctx) throw new Error("useToast must be used inside ToastsProvider");

@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strings"
 )
 
 type Configurer interface {
@@ -81,7 +82,7 @@ func All() []Configurer {
 	for _, c := range configurers {
 		out = append(out, c)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name() < out[j].Name() })
+	slices.SortFunc(out, func(a, b Configurer) int { return strings.Compare(a.Name(), b.Name()) })
 	return out
 }
 

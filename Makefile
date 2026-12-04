@@ -44,7 +44,7 @@ lint-go:
 	@echo "   ✓ Done"
 
 lint-frontend:
-	@echo "2) Frontend (pnpm run lint)"
+	@echo "2) Frontend (Oxlint)"
 	@cd frontend && pnpm install --frozen-lockfile && pnpm run lint
 	@echo "   ✓ Done"
 
@@ -67,10 +67,10 @@ clean:
 
 update:
 	@echo "=== Updating all dependencies ==="
-	@echo "1) Go"
-	@go get -u ./... && go mod tidy
+	@echo "1) Frontend"
+	@cd frontend && pnpm update --latest --depth Infinity && pnpm run build
 	@echo "   ✓ Done"
-	@echo "2) Frontend"
-	@cd frontend && pnpm dlx npm-check-updates -u --target minor && pnpm install
+	@echo "2) Go"
+	@go get -u -t go@latest tool ./cmd/... ./internal/... && go mod tidy
 	@echo "   ✓ Done"
 	@echo "✓ All dependencies updated"

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/kkd16/parry/internal/check"
@@ -60,7 +60,7 @@ func Load(dir string) ([]Entry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("walking eval dir %s: %w", dir, err)
 	}
-	sort.Strings(files)
+	slices.Sort(files)
 
 	var all []Entry
 	seen := make(map[string]string)

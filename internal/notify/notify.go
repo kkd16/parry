@@ -1,10 +1,11 @@
 package notify
 
-//go:generate mockgen -destination=mocks/provider.go -package=mocks github.com/kkd16/parry/internal/notify Provider,Confirmer
+//go:generate go tool mockgen -destination=mocks/provider.go -package=mocks github.com/kkd16/parry/internal/notify Provider,Confirmer
 
 import (
 	"context"
-	"sort"
+	"slices"
+	"strings"
 )
 
 type ConfirmRequest struct {
@@ -40,7 +41,7 @@ func AllProviders() []Provider {
 	for _, p := range providers {
 		out = append(out, p)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name() < out[j].Name() })
+	slices.SortFunc(out, func(a, b Provider) int { return strings.Compare(a.Name(), b.Name()) })
 	return out
 }
 

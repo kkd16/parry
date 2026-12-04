@@ -95,6 +95,9 @@ func TestOverview_TopBinaries_TruncatesToFive(t *testing.T) {
 	o, err := s.Overview()
 	require.NoError(t, err)
 	require.Len(t, o.TopBinaries, 5)
+	for i, name := range []string{"a", "b", "c", "d", "e"} {
+		require.Equal(t, name, o.TopBinaries[i].Binary)
+	}
 }
 
 func TestOverview_TopBinaries_FiltersEmptyBinary(t *testing.T) {
@@ -156,7 +159,7 @@ func TestOverview_Last7dBucketing(t *testing.T) {
 	require.Equal(t, today, o.Last7d[6].Date)
 	require.Equal(t, 5, o.Last7d[6].Count)
 
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		require.Equal(t, 0, o.Last7d[i].Count)
 	}
 }

@@ -112,27 +112,45 @@ export default function EventsTable({
         <thead>
           <tr>
             {visibleColumns.map((c) => {
-              const sorted =
-                sortId === c.id ? (sortOrder === "asc" ? "asc" : "desc") : "";
+              const direction =
+                sortOrder === "asc" ? "ascending" : "descending";
+              const sorted = sortId === c.id;
+              const label = (
+                <>
+                  {c.label}
+                  {sorted && (
+                    <span aria-hidden="true">
+                      {direction === "ascending" ? " ▲" : " ▼"}
+                    </span>
+                  )}
+                </>
+              );
               return (
                 <th
                   key={c.id}
                   style={{ width: colWidth(c) }}
+                  aria-sort={sorted ? direction : undefined}
                   className={clsx(
-                    "sticky top-0 z-1 border-b border-rule bg-bg-raised px-3 py-2.5 text-left text-micro font-semibold tracking-label text-ink-mute uppercase select-none",
-                    c.sortable && "cursor-pointer hover:text-brass",
+                    "sticky top-0 z-1 border-b border-rule bg-bg-raised text-left text-micro font-semibold tracking-label text-ink-mute uppercase select-none",
                     sorted && "text-brass",
                   )}
-                  onClick={c.sortable ? () => onToggleSort(c.id) : undefined}
                 >
-                  {c.label}
-                  {sorted === "asc" ? " ▲" : sorted === "desc" ? " ▼" : ""}
+                  {c.sortable ? (
+                    <button
+                      type="button"
+                      className="block w-full cursor-pointer px-3 py-2.5 text-left uppercase focus-ring hover:text-brass"
+                      onClick={() => onToggleSort(c.id)}
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    <span className="block px-3 py-2.5">{label}</span>
+                  )}
                   <div
                     className={clsx(
                       "absolute top-0 right-0 h-full w-1.25 cursor-col-resize bg-transparent select-none hover:bg-brass",
                       resizingId === c.id && "bg-brass",
                     )}
-                    onClick={(e) => e.stopPropagation()}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       e.stopPropagation();

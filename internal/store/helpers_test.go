@@ -27,7 +27,7 @@ func seedEvent(tb testing.TB, s *store.Store, e store.Event) {
 
 func seedN(tb testing.TB, s *store.Store, n int, opts ...eventOpt) {
 	tb.Helper()
-	for i := 0; i < n; i++ {
+	for range n {
 		seedEvent(tb, s, makeEvent(opts...))
 	}
 }
@@ -56,12 +56,12 @@ func listAll(tb testing.TB, s *store.Store) []store.EventRow {
 func withBinary(b string) eventOpt      { return func(e *store.Event) { e.Binary = b } }
 func withAction(a string) eventOpt      { return func(e *store.Event) { e.Action = a } }
 func withWouldAction(a string) eventOpt { return func(e *store.Event) { e.WouldAction = a } }
-func withSession(s string) eventOpt  { return func(e *store.Event) { e.Session = s } }
-func withWorkdir(w string) eventOpt  { return func(e *store.Event) { e.Workdir = w } }
-func withFile(f string) eventOpt     { return func(e *store.Event) { e.File = f } }
-func withToolName(t string) eventOpt { return func(e *store.Event) { e.ToolName = t } }
-func withRawName(r string) eventOpt  { return func(e *store.Event) { e.RawName = r } }
-func withMode(m string) eventOpt     { return func(e *store.Event) { e.Mode = m } }
+func withSession(s string) eventOpt     { return func(e *store.Event) { e.Session = s } }
+func withWorkdir(w string) eventOpt     { return func(e *store.Event) { e.Workdir = w } }
+func withFile(f string) eventOpt        { return func(e *store.Event) { e.File = f } }
+func withToolName(t string) eventOpt    { return func(e *store.Event) { e.ToolName = t } }
+func withRawName(r string) eventOpt     { return func(e *store.Event) { e.RawName = r } }
+func withMode(m string) eventOpt        { return func(e *store.Event) { e.Mode = m } }
 func withToolInput(in map[string]any) eventOpt {
 	return func(e *store.Event) { e.ToolInput = in }
 }

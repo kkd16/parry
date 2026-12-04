@@ -107,18 +107,6 @@ matches every recursive-force permutation: `rm -rf`, `rm -fr`, `rm -Rf`, `rm -r 
 
 When multiple entries match a command, the **most specific** wins — specificity is `len(positional) + len(flags)`. If two entries tie on specificity, the **strictest action** wins (block > confirm > allow). This is deterministic and doesn't depend on the order entries appear in the YAML.
 
-### Migration from the old string form
-
-If you're coming from the old string-list syntax, here's how it maps:
-
-| Old | New |
-|---|---|
-| `allow: [ls, cat]` | `allow: [{binary: ls}, {binary: cat}]` |
-| `allow: ["git status"]` | `allow: [{binary: git, positional: [status]}]` |
-| `block: ["rm -rf"]` | `block: [{binary: rm, flags: [recursive, force]}]` (requires `flag_equivalents.rm.recursive` and `.force`) |
-| `block: ["chmod -R"]` | `block: [{binary: chmod, flags: [recursive]}]` |
-| `block: [bash, sudo]` | `block: [{binary: bash}, {binary: sudo}]` |
-
 ### Known limitation
 
 Short flags that take a separated value (`grep -e pattern file`) leave the value in `positional` because we don't know which short flags consume a value without per-binary knowledge. The default policy doesn't rely on this, but if you're writing custom rules, prefer long-flag forms (`--pattern=regex`) which are parsed cleanly.

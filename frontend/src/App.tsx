@@ -156,7 +156,7 @@ function AppShell() {
     ],
     [setTab, filterTo, openShortcuts, openAbout],
   );
-  useRegisterCommands(globalCmds, [globalCmds]);
+  useRegisterCommands(globalCmds);
 
   const bookmarkCmds = useMemo<Command[]>(
     () =>
@@ -170,7 +170,7 @@ function AppShell() {
       })),
     [bookmarks.bookmarks, openBookmark],
   );
-  useRegisterCommands(bookmarkCmds, [bookmarkCmds]);
+  useRegisterCommands(bookmarkCmds);
 
   useKeyboardNav({
     onGo: setTab,

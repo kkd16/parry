@@ -18,12 +18,6 @@ Parry runs in a separate process with deterministic rules, so the agent can't re
 brew install kkd16/tap/parry
 ```
 
-Or with Go:
-
-```bash
-go install github.com/kkd16/parry@latest
-```
-
 ## Quick start
 
 ```bash
@@ -170,7 +164,7 @@ Run `parry validate` after editing to catch typos and unknown fields. See [docs/
 ```bash
 make build     # build the binary (also builds the frontend)
 make test      # go test ./... -race -count=1
-make lint      # golangci-lint + frontend eslint
+make lint      # golangci-lint + Oxlint
 make lint-fix  # golangci-lint --fix
 ```
 

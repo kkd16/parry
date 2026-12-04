@@ -35,18 +35,18 @@ const JSON_CLS: Record<string, string> = {
 function highlightJson(value: unknown): string {
   const json = JSON.stringify(value, null, 2);
   return json
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
     .replace(
       /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
       (match) => {
         let cls = JSON_CLS.num;
-        if (/^"/.test(match)) {
-          cls = /:$/.test(match) ? JSON_CLS.key : JSON_CLS.str;
-        } else if (/true|false/.test(match)) {
+        if (match.startsWith('"')) {
+          cls = match.endsWith(":") ? JSON_CLS.key : JSON_CLS.str;
+        } else if (match === "true" || match === "false") {
           cls = JSON_CLS.bool;
-        } else if (/null/.test(match)) {
+        } else if (match === "null") {
           cls = JSON_CLS.null;
         }
         return `<span class="${cls}">${match}</span>`;
@@ -161,7 +161,7 @@ export default function EventDrawer({ event, onClose, onApplyFilter }: Props) {
         : [],
     [event],
   );
-  useRegisterCommands(commands, [commands]);
+  useRegisterCommands(commands);
 
   const filterButtons = [
     { key: "binary", label: `events for ${event?.binary}` },

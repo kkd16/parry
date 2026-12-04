@@ -1,11 +1,12 @@
 package check
 
-//go:generate mockgen -destination=mocks/agent.go -package=mocks github.com/kkd16/parry/internal/check Agent
+//go:generate go tool mockgen -destination=mocks/agent.go -package=mocks github.com/kkd16/parry/internal/check Agent
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 )
 
 const (
@@ -73,9 +74,7 @@ func normalizeInput(canonical CanonicalTool, raw map[string]any) map[string]any 
 			input["pattern"] = p
 		}
 	default:
-		for k, v := range raw {
-			input[k] = v
-		}
+		maps.Copy(input, raw)
 	}
 	return input
 }

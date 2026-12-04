@@ -45,7 +45,7 @@ export function useEventsQuery(opts: {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    (async () => {
+    async function fetchEvents() {
       try {
         const data = await getEvents(eventsQuery, ctrl.signal);
         if (ctrl.signal.aborted) return;
@@ -60,7 +60,8 @@ export function useEventsQuery(opts: {
           error: e instanceof Error ? e.message : "unknown error",
         });
       }
-    })();
+    }
+    void fetchEvents();
     return () => ctrl.abort();
   }, [eventsQuery, queryKey, onCountChange]);
 

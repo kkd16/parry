@@ -140,7 +140,7 @@ export default function PolicyPage({
     ],
     [setQuery],
   );
-  useRegisterCommands(charterCommands, [charterCommands]);
+  useRegisterCommands(charterCommands);
 
   const matchesQuery = (s: string | undefined | null) =>
     !query || (s ?? "").toLowerCase().includes(query.toLowerCase());

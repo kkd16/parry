@@ -112,8 +112,7 @@ func (s *SystemConfirmer) Confirm(ctx context.Context, req ConfirmRequest) (bool
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if _, ok := errors.AsType[*exec.ExitError](err); ok {
 		return false, nil
 	}
 	return false, fmt.Errorf("running %s: %w", s.backend.kind, err)
@@ -148,4 +147,3 @@ func (s *SystemConfirmer) buildCommand(ctx context.Context, title, body string) 
 func osaQuote(s string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
 }
-

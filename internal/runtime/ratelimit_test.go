@@ -11,7 +11,7 @@ import (
 
 func seedRateLimitEvents(tb testing.TB, s *store.Store, n int, session string) {
 	tb.Helper()
-	for i := 0; i < n; i++ {
+	for range n {
 		require.NoError(tb, s.RecordEvent(store.Event{
 			ToolName:  "shell",
 			Action:    "allow",
