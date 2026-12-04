@@ -235,6 +235,7 @@ func TestHandleEventsSinceID(t *testing.T) {
 	)
 
 	_, body := doJSON(t, srv.routes(), "GET", "/api/events?since_id=1")
+	require.Equal(t, float64(3), body["total"])
 	events := requireJSONArray(t, body, "events")
 	require.Len(t, events, 2)
 	for _, e := range events {

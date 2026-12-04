@@ -141,10 +141,6 @@ func (s *Store) ListEvents(q EventQuery) ([]EventRow, int, error) {
 	where := ""
 	var args []any
 
-	if q.SinceID > 0 {
-		where += " AND id > ?"
-		args = append(args, q.SinceID)
-	}
 	if q.Action != "" {
 		where += " AND (action = ? OR would_action = ?)"
 		args = append(args, q.Action, q.Action)
@@ -192,8 +188,8 @@ func (s *Store) ListEvents(q EventQuery) ([]EventRow, int, error) {
 	var query string
 	var rowArgs []any
 	if q.SinceID > 0 {
-		query = "SELECT id, timestamp, tool_name, tool_input, action, would_action, session, mode, raw_name, binary, file, workdir FROM events WHERE 1=1" + where + " ORDER BY id ASC LIMIT ?"
-		rowArgs = append(args, q.Limit)
+		query = "SELECT id, timestamp, tool_name, tool_input, action, would_action, session, mode, raw_name, binary, file, workdir FROM events WHERE 1=1" + where + " AND id > ? ORDER BY id ASC LIMIT ?"
+		rowArgs = append(args, q.SinceID, q.Limit)
 	} else {
 		query = "SELECT id, timestamp, tool_name, tool_input, action, would_action, session, mode, raw_name, binary, file, workdir FROM events WHERE 1=1" + where + " ORDER BY " + orderClause + " LIMIT ? OFFSET ?"
 		rowArgs = append(args, q.Limit, q.Offset)

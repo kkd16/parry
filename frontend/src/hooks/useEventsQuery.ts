@@ -71,6 +71,8 @@ export function useEventsQuery(opts: {
       try {
         const data = await getEvents(tailQuery(lastSeenId), signal);
         if (signal.aborted) return;
+        setTotal(data.total);
+        onCountChange(data.total);
         const incoming = data.events ?? [];
         if (incoming.length === 0) return;
         setEvents((prev) => {
@@ -97,10 +99,6 @@ export function useEventsQuery(opts: {
           }
           return [...fresh.reverse(), ...prev].slice(0, 500);
         });
-        if (typeof data.total === "number") {
-          setTotal(data.total);
-          onCountChange(data.total);
-        }
       } catch {
         return;
       }

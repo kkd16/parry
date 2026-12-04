@@ -34,7 +34,7 @@ func confirmViaNotify(parent context.Context, p *policy.Policy, tc *check.ToolCa
 		cmd = tc.RawName
 	}
 
-	ui.Info(fmt.Sprintf("waiting for confirmation (%s timeout)...", timeout))
+	fmt.Fprintf(os.Stderr, "parry: waiting for confirmation (%s timeout)...\n", timeout)
 
 	approved, err := confirmer.Confirm(ctx, notify.ConfirmRequest{
 		Tool:    string(tc.Tool),

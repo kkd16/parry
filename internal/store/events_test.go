@@ -228,15 +228,13 @@ func TestListEvents_Filters(t *testing.T) {
 			},
 		},
 		{
-			name:     "sinceID skips earlier rows",
-			seedMore: [][]eventOpt{nil, nil, nil, nil, nil},
-			query:    store.EventQuery{Limit: 100, SinceID: 2},
-			wantLen:  3,
+			name:     "sinceID limits rows while total counts all matches",
+			seedMore: [][]eventOpt{{withBinary("git")}, nil, {withBinary("git")}, nil, {withBinary("git")}},
+			query:    store.EventQuery{Limit: 1, SinceID: 2, Binary: "git"},
+			wantLen:  1,
 			wantTot:  3,
 			assert: func(t *testing.T, rows []store.EventRow) {
-				for _, r := range rows {
-					require.Greater(t, r.ID, 2)
-				}
+				require.Equal(t, 3, rows[0].ID)
 			},
 		},
 		{
