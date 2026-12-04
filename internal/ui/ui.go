@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/term"
@@ -50,6 +52,10 @@ func Info(msg string) {
 	styled(outW, outTTY, blue, "→", msg)
 }
 
+func Progress(msg string) {
+	styled(errW, errTTY, blue, "→", msg)
+}
+
 func Detail(key, value string) {
 	if outTTY {
 		_, _ = fmt.Fprintf(outW, "   %s%-10s%s %s\n", dim, key, reset, value)
@@ -63,18 +69,19 @@ func Break() {
 }
 
 func colorf(isTTY bool, c, format string, a ...any) string {
+	message := fmt.Sprintf(format, a...)
 	if isTTY {
-		return fmt.Sprintf("%s"+format+"%s", append([]any{c}, append(a, reset)...)...)
+		return c + message + reset
 	}
-	return fmt.Sprintf(format, a...)
+	return message
 }
 
-func Boldf(format string, a ...any) string  { return colorf(outTTY, bold, format, a...) }
-func Dimf(format string, a ...any) string   { return colorf(outTTY, dim, format, a...) }
-func Greenf(format string, a ...any) string { return colorf(outTTY, green, format, a...) }
-func Redf(format string, a ...any) string   { return colorf(outTTY, red, format, a...) }
+func Boldf(format string, a ...any) string   { return colorf(outTTY, bold, format, a...) }
+func Dimf(format string, a ...any) string    { return colorf(outTTY, dim, format, a...) }
+func Greenf(format string, a ...any) string  { return colorf(outTTY, green, format, a...) }
+func Redf(format string, a ...any) string    { return colorf(outTTY, red, format, a...) }
 func Yellowf(format string, a ...any) string { return colorf(outTTY, yellow, format, a...) }
-func Bluef(format string, a ...any) string  { return colorf(outTTY, blue, format, a...) }
+func Bluef(format string, a ...any) string   { return colorf(outTTY, blue, format, a...) }
 
 func SectionHeader(label string) {
 	if outTTY {
@@ -120,7 +127,12 @@ func LogCheck(action, command string) {
 		color, symbol = blue, "→"
 	}
 
-	cmd := Truncate(command, 60)
+	cmd := strings.Map(func(r rune) rune {
+		if !unicode.IsGraphic(r) {
+			return ' '
+		}
+		return r
+	}, Truncate(command, 60))
 
 	_, _ = fmt.Fprintf(errW, " %s%s%s %-8s %s%s%s\n",
 		color, symbol, reset,

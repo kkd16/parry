@@ -1,8 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 
 	"github.com/kkd16/parry/internal/paths"
 	"github.com/kkd16/parry/internal/policy"
@@ -16,17 +17,12 @@ func (v *ValidateCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		ui.Error("no policy found — run " + ui.Boldf("parry init") + " first")
-		ui.Break()
-		return fmt.Errorf("no policy file at %s", path)
-	}
 	engine := policy.NewEngine()
 	if err := engine.Load(path); err != nil {
-		ui.Error("policy is broken")
-		ui.Detail("error", err.Error())
-		ui.Break()
-		return err
+		if errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("no policy file at %s. Run parry init first", path)
+		}
+		return fmt.Errorf("validating policy: %w", err)
 	}
 
 	p := engine.Policy()

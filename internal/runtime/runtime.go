@@ -3,11 +3,11 @@ package runtime
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/policy"
 	"github.com/kkd16/parry/internal/store"
+	"github.com/kkd16/parry/internal/ui"
 )
 
 type Engine struct {
@@ -35,7 +35,7 @@ func (e *Engine) Decide(ctx context.Context, tc *check.ToolCall) Verdict {
 
 	s, err := e.openStore()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "parry: db: %v\n", err)
+		ui.Warn(fmt.Sprintf("opening event log: %v", err))
 		return v
 	}
 	defer func() { _ = s.Close() }()
@@ -48,7 +48,7 @@ func (e *Engine) Decide(ctx context.Context, tc *check.ToolCall) Verdict {
 		ev.WouldAction = string(action)
 	}
 	if err := s.RecordEvent(ev); err != nil {
-		fmt.Fprintf(os.Stderr, "parry: db: %v\n", err)
+		ui.Warn(fmt.Sprintf("recording event: %v", err))
 	}
 	return v
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/notify"
@@ -15,13 +14,13 @@ import (
 func confirmViaNotify(parent context.Context, p *policy.Policy, tc *check.ToolCall) Verdict {
 	prov, ok := notify.GetProvider(p.Notifications.Provider)
 	if !ok {
-		fmt.Fprintf(os.Stderr, "parry: unknown notification provider %q\n", p.Notifications.Provider)
+		ui.Warn(fmt.Sprintf("unknown notification provider %q", p.Notifications.Provider))
 		return resolveVerdict(p, p.CheckModeConfirm)
 	}
 
 	confirmer, err := prov.NewConfirmer(p.Notifications.ProviderConfig())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "parry: notify: %v\n", err)
+		ui.Warn(fmt.Sprintf("setting up confirmation: %v", err))
 		return resolveVerdict(p, p.CheckModeConfirm)
 	}
 
@@ -34,7 +33,7 @@ func confirmViaNotify(parent context.Context, p *policy.Policy, tc *check.ToolCa
 		cmd = tc.RawName
 	}
 
-	fmt.Fprintf(os.Stderr, "parry: waiting for confirmation (%s timeout)...\n", timeout)
+	ui.Progress(fmt.Sprintf("waiting for confirmation (%s timeout)...", timeout))
 
 	approved, err := confirmer.Confirm(ctx, notify.ConfirmRequest{
 		Tool:    string(tc.Tool),
@@ -45,7 +44,7 @@ func confirmViaNotify(parent context.Context, p *policy.Policy, tc *check.ToolCa
 		if errors.Is(err, context.DeadlineExceeded) {
 			ui.Warn(fmt.Sprintf("confirmation timed out after %s", timeout))
 		} else {
-			fmt.Fprintf(os.Stderr, "parry: notify: %v\n", err)
+			ui.Warn(fmt.Sprintf("requesting confirmation: %v", err))
 		}
 		return resolveVerdict(p, p.CheckModeConfirm)
 	}

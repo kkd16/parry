@@ -27,8 +27,8 @@ func capture(t *testing.T, tty bool) (stdout, stderr *bytes.Buffer) {
 
 func TestFormatFunctions_TTY(t *testing.T) {
 	tests := []struct {
-		name string
-		fn   func(string, ...any) string
+		name  string
+		fn    func(string, ...any) string
 		color string
 	}{
 		{"Greenf", Greenf, green},
@@ -49,6 +49,7 @@ func TestFormatFunctions_TTY(t *testing.T) {
 			require.True(t, strings.HasSuffix(got, reset))
 		})
 	}
+	require.Equal(t, blue+"world hello"+reset, Bluef("%[2]s %[1]s", "hello", "world"))
 }
 
 func TestFormatFunctions_NoTTY(t *testing.T) {
@@ -108,6 +109,13 @@ func TestInfo(t *testing.T) {
 	require.Contains(t, stdout.String(), "→")
 	require.Contains(t, stdout.String(), "note")
 	require.Contains(t, stdout.String(), blue)
+}
+
+func TestProgress(t *testing.T) {
+	stdout, stderr := capture(t, false)
+	Progress("waiting for confirmation")
+	require.Empty(t, stdout.String())
+	require.Equal(t, "\n → waiting for confirmation\n", stderr.String())
 }
 
 func TestDetail(t *testing.T) {
@@ -199,6 +207,15 @@ func TestLogCheck(t *testing.T) {
 		out := stderr.String()
 		require.Contains(t, out, "...")
 		require.NotContains(t, out, long)
+	})
+
+	t.Run("keeps the command on one line", func(t *testing.T) {
+		stdout, stderr := capture(t, true)
+		LogCheck("allow", "echo\nhello\r\t\x1b[2J")
+		require.Empty(t, stdout.String())
+		require.Contains(t, stderr.String(), "echo hello   [2J")
+		require.Equal(t, 1, strings.Count(stderr.String(), "\n"))
+		require.NotContains(t, stderr.String(), "\x1b[2J")
 	})
 
 	t.Run("silent when not tty", func(t *testing.T) {

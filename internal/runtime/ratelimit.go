@@ -2,18 +2,18 @@ package runtime
 
 import (
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/kkd16/parry/internal/policy"
 	"github.com/kkd16/parry/internal/store"
+	"github.com/kkd16/parry/internal/ui"
 )
 
 func applyRateLimit(s *store.Store, p *policy.Policy, v Verdict) Verdict {
 	window := p.RateLimit.ParseWindow()
 	count, err := s.CountSince(store.Session(), time.Now().UTC().Add(-window))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "parry: db: %v\n", err)
+		ui.Warn(fmt.Sprintf("checking rate limit: %v", err))
 		return v
 	}
 	if count >= p.RateLimit.Max {

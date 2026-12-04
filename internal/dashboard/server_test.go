@@ -14,14 +14,14 @@ import (
 
 func TestNewServer(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "parry.db")
-	srv, err := New(dbPath, ":0")
+	srv, err := New(dbPath)
 	require.NoError(t, err)
 	require.NotNil(t, srv)
 	require.NoError(t, srv.Close())
 }
 
 func TestNewServerBadDB(t *testing.T) {
-	_, err := New("/nonexistent/dir/parry.db", ":0")
+	_, err := New("/nonexistent/dir/parry.db")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "opening database")
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net"
 	"os"
 
 	"github.com/kkd16/parry/internal/dashboard"
@@ -20,11 +21,11 @@ func (d *DashboardCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(policyPath); os.IsNotExist(err) {
-		ui.Warn("parry is not initialized")
-		ui.Info("run " + ui.Boldf("parry init") + " before starting the dashboard")
-		ui.Break()
-		return fmt.Errorf("parry not initialized: missing %s", policyPath)
+	if _, err := os.Stat(policyPath); err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("parry is not initialized. Run parry init to create %s", policyPath)
+		}
+		return fmt.Errorf("checking policy file: %w", err)
 	}
 	dbPath, err := paths.DBFile()
 	if err != nil {
@@ -36,19 +37,23 @@ func (d *DashboardCmd) Run() error {
 		opts = append(opts, dashboard.WithLogger(log.New(os.Stderr, "dashboard: ", log.LstdFlags)))
 	}
 
-	addr := fmt.Sprintf(":%d", d.Port)
-	srv, err := dashboard.New(dbPath, addr, opts...)
+	srv, err := dashboard.New(dbPath, opts...)
 	if err != nil {
 		return fmt.Errorf("starting dashboard: %w", err)
 	}
 	defer func() { _ = srv.Close() }()
 
+	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", d.Port))
+	if err != nil {
+		return fmt.Errorf("starting dashboard: %w", err)
+	}
+
 	ui.Success("dashboard running")
-	ui.Detail("url", fmt.Sprintf("http://localhost:%d", d.Port))
+	ui.Detail("url", fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port))
 	if d.Debug {
 		ui.Detail("debug", "enabled")
 	}
 	ui.Break()
 
-	return srv.Run()
+	return srv.Serve(listener)
 }

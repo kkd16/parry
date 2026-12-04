@@ -16,17 +16,17 @@ type CheckCmd struct{}
 func (c *CheckCmd) Run() error {
 	tc, agent, err := check.ParseInput(os.Stdin)
 	if err != nil {
-		fatal(err)
+		failCheck(err)
 	}
 
 	engine, err := paths.LoadPolicy()
 	if err != nil {
-		fatal(err)
+		failCheck(err)
 	}
 
 	dbPath, err := paths.DBFile()
 	if err != nil {
-		fatal(err)
+		failCheck(err)
 	}
 	rt := runtime.New(engine, dbPath)
 	v := rt.Decide(context.Background(), tc)
@@ -38,8 +38,12 @@ func (c *CheckCmd) Run() error {
 
 	ui.LogCheck(v.Action, cmd)
 	if err := agent.Respond(os.Stdout, check.Result{Decision: v.Respond, Message: v.Message}); err != nil {
-		fmt.Fprintf(os.Stderr, "parry: encoding response: %v\n", err)
-		os.Exit(check.ExitBlock)
+		failCheck(fmt.Errorf("encoding response: %w", err))
 	}
 	return nil
+}
+
+func failCheck(err error) {
+	ui.Error(err.Error())
+	os.Exit(check.ExitBlock)
 }

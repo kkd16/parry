@@ -104,10 +104,7 @@ func (n *ConfigNotifyTestCmd) Run() error {
 	p := engine.Policy()
 
 	if !p.NotificationsEnabled() {
-		ui.Error("notifications not configured")
-		ui.Info("run " + ui.Boldf("%s", "parry config notify") + " first")
-		ui.Break()
-		return fmt.Errorf("notifications not configured")
+		return fmt.Errorf("notifications are unconfigured. Run parry config notify first")
 	}
 
 	prov, ok := notify.GetProvider(p.Notifications.Provider)

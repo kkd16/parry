@@ -1,18 +1,9 @@
 package main
 
 import (
-	"os"
-
 	"github.com/alecthomas/kong"
 	"github.com/kkd16/parry/internal/agents"
-	"github.com/kkd16/parry/internal/check"
-	"github.com/kkd16/parry/internal/ui"
 )
-
-func fatal(err error) {
-	ui.Error(err.Error())
-	os.Exit(check.ExitBlock)
-}
 
 type CLI struct {
 	Check     CheckCmd     `cmd:"" help:"Evaluate a tool call from stdin against policy."`

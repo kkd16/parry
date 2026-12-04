@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 
 type Server struct {
 	store        *store.Store
-	addr         string
 	frontend     fs.FS
 	logger       *log.Logger
 	policyLoader func() (*policy.Policy, error)
@@ -26,7 +26,7 @@ func WithLogger(l *log.Logger) Option {
 	return func(s *Server) { s.logger = l }
 }
 
-func New(dbPath, addr string, opts ...Option) (*Server, error) {
+func New(dbPath string, opts ...Option) (*Server, error) {
 	s, err := store.Open(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
@@ -36,7 +36,7 @@ func New(dbPath, addr string, opts ...Option) (*Server, error) {
 		_ = s.Close()
 		return nil, fmt.Errorf("embedded frontend missing: %w", err)
 	}
-	srv := &Server{store: s, addr: addr, frontend: sub, policyLoader: loadPolicy}
+	srv := &Server{store: s, frontend: sub, policyLoader: loadPolicy}
 	for _, o := range opts {
 		o(srv)
 	}
@@ -47,12 +47,12 @@ func (s *Server) Close() error {
 	return s.store.Close()
 }
 
-func (s *Server) Run() error {
+func (s *Server) Serve(listener net.Listener) error {
 	handler := s.routes()
 	if s.logger != nil {
 		handler = s.logMiddleware(handler)
 	}
-	return http.ListenAndServe(s.addr, handler)
+	return http.Serve(listener, handler)
 }
 
 func (s *Server) logMiddleware(next http.Handler) http.Handler {
