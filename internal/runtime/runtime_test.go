@@ -3,6 +3,8 @@ package runtime
 import (
 	"context"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/kkd16/parry/internal/check"
@@ -167,6 +169,64 @@ func TestDecide_RateLimitTriggers(t *testing.T) {
 	rows := listAllEvents(t, dbPath)
 	require.Len(t, rows, 4)
 	require.Equal(t, "block", rows[0].Action)
+}
+
+func TestDecide_RateLimitWithParallelChecks(t *testing.T) {
+	pinCwd(t)
+	dbPath := tempDB(t)
+	eng := New(loadEngine(t, rateLimitAllowLsYAML), dbPath)
+
+	const calls = 24
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	results := make(chan Verdict, calls)
+	for range calls {
+		wg.Go(func() {
+			<-start
+			results <- eng.Decide(context.Background(), shellToolCall("ls"))
+		})
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	allowed := 0
+	for result := range results {
+		switch result.Respond {
+		case "allow":
+			allowed++
+		default:
+			require.Equal(t, "deny", result.Respond)
+			require.Contains(t, result.Message, "Rate limit exceeded")
+		}
+	}
+	require.Equal(t, 3, allowed)
+	events := listAllEvents(t, dbPath)
+	require.Len(t, events, calls)
+	allowed = 0
+	for _, event := range events {
+		if event.Action == "allow" {
+			allowed++
+		}
+	}
+	require.Equal(t, 3, allowed)
+}
+
+func TestDecide_RateLimitAllowsExcessWhenConfigured(t *testing.T) {
+	pinCwd(t)
+	dbPath := tempDB(t)
+	eng := New(loadEngine(t, strings.Replace(rateLimitAllowLsYAML, "on_exceed: block", "on_exceed: allow", 1)), dbPath)
+	for range 4 {
+		require.Equal(t, Verdict{Action: "allow", Respond: "allow"}, decideShell(t, eng, "ls"))
+	}
+	require.Len(t, listAllEvents(t, dbPath), 4)
+}
+
+func TestDecide_RateLimitUnavailable(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "missing", "events.db")
+	eng := New(loadEngine(t, rateLimitAllowLsYAML), dbPath)
+	got := decideShell(t, eng, "ls")
+	require.Equal(t, "deny", got.Respond)
+	require.Contains(t, got.Message, "could not verify")
 }
 
 func TestDecide_NoPolicyLoaded(t *testing.T) {

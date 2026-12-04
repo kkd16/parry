@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -22,90 +23,41 @@ func seedRateLimitEvents(tb testing.TB, s *store.Store, n int, session string) {
 	}
 }
 
-func newRateLimitPolicy(max int, window string, onExceed policy.Action) *policy.Policy {
-	return &policy.Policy{
-		Mode: "enforce",
-		RateLimit: &policy.RateLimit{
-			Window:   window,
-			Max:      max,
-			OnExceed: onExceed,
-		},
-	}
-}
-
-func TestApplyRateLimit_UnderLimit(t *testing.T) {
+func TestRecordWithRateLimit(t *testing.T) {
 	pinCwd(t)
-	s := openStoreAt(t, tempDB(t))
-	seedRateLimitEvents(t, s, 2, store.Session())
-
-	in := Verdict{Action: "allow", Respond: "allow"}
-	got := applyRateLimit(s, newRateLimitPolicy(5, "1m", policy.Block), in)
-	require.Equal(t, in, got)
-}
-
-func TestApplyRateLimit_AtLimitBoundary(t *testing.T) {
-	pinCwd(t)
-	s := openStoreAt(t, tempDB(t))
-	seedRateLimitEvents(t, s, 5, store.Session())
-
-	got := applyRateLimit(s, newRateLimitPolicy(5, "1m", policy.Block), Verdict{Action: "allow", Respond: "allow"})
-	require.Equal(t, "block", got.Action)
-	require.Equal(t, "deny", got.Respond)
-	require.Contains(t, got.Message, "Rate limit exceeded")
-	require.Contains(t, got.Message, "5/5")
-}
-
-func TestApplyRateLimit_OverLimit(t *testing.T) {
-	pinCwd(t)
-	s := openStoreAt(t, tempDB(t))
-	seedRateLimitEvents(t, s, 7, store.Session())
-
-	got := applyRateLimit(s, newRateLimitPolicy(5, "1m", policy.Block), Verdict{Action: "allow", Respond: "allow"})
-	require.Equal(t, "block", got.Action)
-	require.Contains(t, got.Message, "7/5")
-}
-
-func TestApplyRateLimit_OnExceedVariants(t *testing.T) {
-	tests := []struct {
-		name     string
-		onExceed policy.Action
-		wantAct  string
+	session := store.Session()
+	allow := Verdict{Action: "allow", Respond: "allow"}
+	for _, example := range []struct {
+		name       string
+		session    string
+		count      int
+		window     string
+		onExceed   policy.Action
+		wantDenied bool
 	}{
-		{"on exceed block", policy.Block, "block"},
-		{"on exceed confirm", policy.Confirm, "confirm"},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			pinCwd(t)
+		{"below limit", session, 2, "1m", policy.Block, false},
+		{"at limit", session, 5, "1m", policy.Block, true},
+		{"over limit", session, 7, "1m", policy.Block, true},
+		{"confirmation verdict", session, 5, "1m", policy.Confirm, true},
+		{"different session", "other-session", 10, "1m", policy.Block, false},
+		{"outside window", session, 5, "1s", policy.Block, false},
+	} {
+		t.Run(example.name, func(t *testing.T) {
 			s := openStoreAt(t, tempDB(t))
-			seedRateLimitEvents(t, s, 5, store.Session())
-
-			got := applyRateLimit(s, newRateLimitPolicy(5, "1m", tc.onExceed), Verdict{Action: "allow", Respond: "allow"})
-			require.Equal(t, tc.wantAct, got.Action)
-			require.Equal(t, "deny", got.Respond)
+			seedRateLimitEvents(t, s, example.count, example.session)
+			if example.window == "1s" {
+				time.Sleep(2500 * time.Millisecond)
+			}
+			event := store.NewEvent(shellToolCall("ls"), allow.Action, "enforce")
+			limit := &policy.RateLimit{Window: example.window, Max: 5, OnExceed: example.onExceed}
+			got := recordWithRateLimit(s, limit, allow, event)
+			if example.wantDenied {
+				require.Equal(t, string(example.onExceed), got.Action)
+				require.Equal(t, "deny", got.Respond)
+				require.Contains(t, got.Message, fmt.Sprintf("%d/5", example.count))
+			} else {
+				require.Equal(t, allow, got)
+			}
 		})
 	}
-}
-
-func TestApplyRateLimit_DifferentSessionDoesNotCount(t *testing.T) {
-	pinCwd(t)
-	s := openStoreAt(t, tempDB(t))
-	seedRateLimitEvents(t, s, 10, "some-other-session")
-
-	in := Verdict{Action: "allow", Respond: "allow"}
-	got := applyRateLimit(s, newRateLimitPolicy(5, "1m", policy.Block), in)
-	require.Equal(t, in, got)
-}
-
-func TestApplyRateLimit_OutsideWindowDoesNotCount(t *testing.T) {
-	pinCwd(t)
-	s := openStoreAt(t, tempDB(t))
-	seedRateLimitEvents(t, s, 5, store.Session())
-
-	time.Sleep(2500 * time.Millisecond)
-
-	in := Verdict{Action: "allow", Respond: "allow"}
-	got := applyRateLimit(s, newRateLimitPolicy(5, "1s", policy.Block), in)
-	require.Equal(t, in, got)
 }

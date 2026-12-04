@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/policy"
 	"github.com/stretchr/testify/require"
@@ -101,7 +102,7 @@ func TestExplain_Shell(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got := p.Explain(check.ToolShell, map[string]any{"command": tc.command})
-			if diff := cmp.Diff(tc.want, got); diff != "" {
+			if diff := cmp.Diff(tc.want, got, cmpopts.IgnoreFields(policy.CommandExplanation{}, "Command")); diff != "" {
 				t.Errorf("Explain mismatch (-want +got):\n%s", diff)
 			}
 		})

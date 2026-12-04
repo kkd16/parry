@@ -59,7 +59,7 @@ rate_limit:
 - **Rules**: one entry per canonical tool (`shell`, `file_edit`, `file_read`). Each rule has a `default_action` plus optional `allow` / `confirm` / `block` lists.
 - **Shell rules are structured objects**, not strings. Each entry specifies a `binary` and, optionally, a `positional` prefix and a list of semantic `flags`.
 - **Protected paths**: enforced across every rule. A `cat ~/.ssh/id_rsa` is blocked even though `cat` is allowed.
-- **Rate limit**: per-session, per-tool sliding window. Exceeding it blocks further calls until the window rolls.
+- **Rate limit** counts calls across all tools in a session over a sliding window. In enforce mode, it denies calls at the limit or when the audit database cannot verify it. Setting `on_exceed: allow` disables the limit.
 
 ## Shell rule entries
 

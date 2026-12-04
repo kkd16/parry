@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/notify"
@@ -116,4 +117,25 @@ func TestConfirmViaNotify_CommandFallbackToRawName(t *testing.T) {
 	confirmViaNotify(context.Background(), p, tc)
 
 	require.Equal(t, "Write", captured.Command)
+}
+
+func TestConfirmViaNotify_PatchWithHookDeadline(t *testing.T) {
+	name, mc := newMockConfirmer(t)
+	parent, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	limit, _ := parent.Deadline()
+	mc.EXPECT().Confirm(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, req notify.ConfirmRequest) (bool, error) {
+			deadline, ok := ctx.Deadline()
+			require.True(t, ok)
+			require.False(t, deadline.After(limit))
+			require.Equal(t, "apply_patch first.txt, second.txt", req.Command)
+			return false, context.DeadlineExceeded
+		})
+	tc := &check.ToolCall{
+		Tool: check.ToolFileEdit, RawName: "apply_patch",
+		ToolInput: map[string]any{"paths": []any{"first.txt", "second.txt"}},
+	}
+	got := confirmViaNotify(parent, notifyPolicy(name, policy.Block), tc)
+	require.Equal(t, "deny", got.Respond)
 }

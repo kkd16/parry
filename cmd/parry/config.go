@@ -2,14 +2,11 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"strings"
 
-	"github.com/kkd16/parry/internal/policy"
-	"github.com/kkd16/parry/internal/setup"
+	"github.com/kkd16/parry/internal/agents"
 	"github.com/kkd16/parry/internal/paths"
+	"github.com/kkd16/parry/internal/policy"
 	"github.com/kkd16/parry/internal/ui"
-	"golang.org/x/term"
 )
 
 type ConfigCmd struct {
@@ -35,21 +32,16 @@ func (c *ConfigStatusCmd) Run() error {
 	ui.Break()
 
 	ui.SectionHeader("Hooks")
-	for _, cfg := range setup.All() {
-		configPath, err := cfg.ConfigPath()
+	for _, cfg := range agents.Configurers() {
+		installed, err := cfg.Installed()
 		if err != nil {
-			ui.Detail("  "+cfg.Name(), ui.Redf("error: %v", err))
+			ui.Detail("  "+cfg.Name, ui.Redf("error: %v", err))
 			continue
 		}
-		data, err := setup.ReadJSONFile(configPath)
-		if err != nil {
-			ui.Detail("  "+cfg.Name(), ui.Dimf("not installed"))
-			continue
-		}
-		if cfg.IsInstalled(data) {
-			ui.Detail("  "+cfg.Name(), ui.Greenf("installed"))
+		if installed {
+			ui.Detail("  "+cfg.Name, ui.Greenf("installed"))
 		} else {
-			ui.Detail("  "+cfg.Name(), ui.Dimf("not installed"))
+			ui.Detail("  "+cfg.Name, ui.Dimf("not installed"))
 		}
 	}
 
@@ -71,63 +63,6 @@ func (c *ConfigStatusCmd) Run() error {
 	}
 	ui.Detail("  entries", fmt.Sprintf("%d classified", ruleCount))
 	ui.Break()
-	return nil
-}
-
-type ConfigHookCmd struct {
-	Agent string `arg:"" optional:"" help:"Agent to configure (claude, cursor)."`
-}
-
-func (h *ConfigHookCmd) Run() error {
-	if h.Agent == "" {
-		agents := setup.All()
-		if len(agents) == 0 {
-			ui.Info("no agents available")
-			ui.Break()
-			return nil
-		}
-		if !term.IsTerminal(int(os.Stdin.Fd())) {
-			return fmt.Errorf("agent argument required in non-interactive mode")
-		}
-
-		ui.Info("select an agent to configure")
-		fmt.Println()
-		for i, a := range agents {
-			fmt.Printf("   [%d] %s\n", i+1, a.Name())
-		}
-		fmt.Println("   [a] all")
-		fmt.Println()
-		fmt.Print("   select: ")
-		choice := readChoice()
-
-		var selected []setup.Configurer
-		switch choice {
-		case "", "q", "Q":
-			return nil
-		case "a", "A":
-			selected = agents
-		default:
-			idx := 0
-			if _, err := fmt.Sscanf(choice, "%d", &idx); err != nil || idx < 1 || idx > len(agents) {
-				return fmt.Errorf("invalid selection")
-			}
-			selected = []setup.Configurer{agents[idx-1]}
-		}
-		for _, cfg := range selected {
-			installHook(cfg)
-		}
-		return nil
-	}
-
-	cfg, ok := setup.Get(h.Agent)
-	if !ok {
-		names := make([]string, 0)
-		for _, c := range setup.All() {
-			names = append(names, c.Name())
-		}
-		return fmt.Errorf("unknown agent %q (available: %s)", h.Agent, strings.Join(names, ", "))
-	}
-	installHook(cfg)
 	return nil
 }
 

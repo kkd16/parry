@@ -17,6 +17,7 @@ default_action: confirm
 parry_paths:
   - "~/.parry/*"
   - "~/.claude/*"
+  - "~/.codex/*"
   - "~/.cursor/*"
   - "~/go/bin/*"
   - "/opt/homebrew/Library/Taps/*"

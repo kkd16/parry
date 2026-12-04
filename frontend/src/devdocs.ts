@@ -38,7 +38,7 @@ export const DOC_NODES: DocNode[] = [
   {
     id: "agent",
     title: "Agent",
-    oneliner: "Claude Code or Cursor, about to run a tool call",
+    oneliner: "Claude Code, Codex CLI, or Cursor about to run a tool call",
     status: "shipped",
     lane: 0,
     order: 0,
@@ -46,17 +46,18 @@ export const DOC_NODES: DocNode[] = [
     detail: [
       {
         kind: "para",
-        text: "Every tool call an agent makes — a shell command, a file edit, a file read — fires a pre-tool-use hook before it executes. The hook pipes the tool-call JSON to parry check and waits for a verdict.",
+        text: "Before a supported tool call runs, the agent pipes its pre-tool hook payload to parry check and waits for a verdict.",
       },
       {
         kind: "para",
-        text: "Parry runs outside the agent process. The agent cannot override, ignore, or reason its way around the decision; by the time the model sees anything, enforcement has already happened.",
+        text: "Parry evaluates the call in a separate process and returns a verdict through the agent's hook protocol.",
       },
       {
         kind: "packages",
         label: "hook configuration",
         paths: [
           "~/.claude/settings.json · PreToolUse",
+          "$CODEX_HOME/hooks.json · PreToolUse (defaults to ~/.codex/hooks.json)",
           "~/.cursor/hooks.json · preToolUse",
         ],
       },
@@ -79,7 +80,7 @@ export const DOC_NODES: DocNode[] = [
       },
       {
         kind: "para",
-        text: "Fail closed: if Parry crashes or the policy cannot load, the tool call is blocked. Silent failure is never an option for enforcement software.",
+        text: "Parry exits with status 2 and a reason on stderr if it cannot parse a call or load its policy. The agent's hook runtime handles crashes and timeouts.",
       },
       { kind: "packages", paths: ["cmd/parry", "internal/check"] },
     ],
@@ -109,6 +110,10 @@ export const DOC_NODES: DocNode[] = [
           {
             name: "Claude Code",
             oneliner: "PreToolUse hook, installed by parry config hook claude",
+          },
+          {
+            name: "Codex CLI",
+            oneliner: "Install with parry config hook codex and trust it in /hooks",
           },
           { name: "Cursor", oneliner: "preToolUse hook with failClosed: true" },
           { name: "GitHub Copilot", status: "planned" },
@@ -302,7 +307,7 @@ export const DOC_NODES: DocNode[] = [
   {
     id: "verdict",
     title: "Verdict",
-    oneliner: "allow / confirm / block on stdout — fail closed",
+    oneliner: "returns the final decision through the agent's hook protocol",
     status: "shipped",
     lane: 6,
     order: 0,
@@ -311,7 +316,7 @@ export const DOC_NODES: DocNode[] = [
     detail: [
       {
         kind: "para",
-        text: "The decision returns to the agent as hook JSON: allow lets the tool call run, block refuses it with a reason the model can read. Anything unmatched falls through to the configured default action.",
+        text: "An allow lets the agent continue its tool approval flow. A denial returns a reason the model can read. For Codex CLI, a successful check writes nothing to stdout and a denial returns hook JSON.",
       },
       {
         kind: "para",

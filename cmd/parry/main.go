@@ -1,9 +1,6 @@
 package main
 
-import (
-	"github.com/alecthomas/kong"
-	"github.com/kkd16/parry/internal/agents"
-)
+import "github.com/alecthomas/kong"
 
 type CLI struct {
 	Check     CheckCmd     `cmd:"" help:"Evaluate a tool call from stdin against policy."`
@@ -17,8 +14,6 @@ type CLI struct {
 }
 
 func main() {
-	agents.Register()
-
 	var cli CLI
 	ctx := kong.Parse(&cli,
 		kong.Name("parry"),

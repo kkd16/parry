@@ -7,7 +7,6 @@ import (
 
 	"github.com/kkd16/parry/configs"
 	"github.com/kkd16/parry/internal/notify"
-	"github.com/kkd16/parry/internal/setup"
 	"github.com/kkd16/parry/internal/paths"
 	"github.com/kkd16/parry/internal/ui"
 	"golang.org/x/term"
@@ -57,76 +56,6 @@ func readChoice() string {
 	var s string
 	_, _ = fmt.Scanln(&s)
 	return strings.TrimSpace(s)
-}
-
-func wizardHooks() {
-	agents := setup.All()
-	if len(agents) == 0 {
-		return
-	}
-
-	ui.Info("step 1/2: hook setup")
-	fmt.Println("   Install parry hooks so your agent checks every tool call.")
-	fmt.Println()
-	for i, a := range agents {
-		fmt.Printf("   [%d] %s\n", i+1, a.Name())
-	}
-	fmt.Println("   [a] all")
-	fmt.Println("   [s] skip")
-	fmt.Println()
-	fmt.Print("   select: ")
-	choice := readChoice()
-
-	var selected []setup.Configurer
-	switch choice {
-	case "s", "S", "":
-		return
-	case "a", "A":
-		selected = agents
-	default:
-		idx := 0
-		if _, err := fmt.Sscanf(choice, "%d", &idx); err != nil || idx < 1 || idx > len(agents) {
-			ui.Warn("invalid selection, skipping")
-			ui.Break()
-			return
-		}
-		selected = []setup.Configurer{agents[idx-1]}
-	}
-
-	for _, cfg := range selected {
-		installHook(cfg)
-	}
-}
-
-func installHook(cfg setup.Configurer) {
-	configPath, err := cfg.ConfigPath()
-	if err != nil {
-		ui.Error(fmt.Sprintf("%s: %v", cfg.Name(), err))
-		return
-	}
-
-	data, err := setup.ReadJSONFile(configPath)
-	if err != nil {
-		ui.Error(fmt.Sprintf("%s: %v", cfg.Name(), err))
-		return
-	}
-
-	if cfg.IsInstalled(data) {
-		ui.Info("parry hook already configured for " + cfg.Name())
-		ui.Detail("config", configPath)
-		ui.Break()
-		return
-	}
-
-	data = cfg.Inject(data)
-	if err := setup.WriteJSONFile(configPath, data); err != nil {
-		ui.Error(fmt.Sprintf("%s: %v", cfg.Name(), err))
-		return
-	}
-
-	ui.Success("parry hook installed for " + cfg.Name())
-	ui.Detail("config", configPath)
-	ui.Break()
 }
 
 func wizardNotifications(policyPath string) {

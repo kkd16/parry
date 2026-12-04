@@ -24,6 +24,14 @@ func TestOpen_InvalidPath(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestOpen_PathWithURLCharacters(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file ? #.db")
+	s, err := store.Open(path)
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+	require.FileExists(t, path)
+}
+
 func TestClose_FirstCallSucceeds(t *testing.T) {
 	s, err := store.Open(filepath.Join(t.TempDir(), "close.db"))
 	require.NoError(t, err)

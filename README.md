@@ -4,13 +4,13 @@
 
 **Your agent decides. Parry enforces.**
 
-Parry is a small guardrail that sits between your AI coding tools and your machine. Claude Code, Cursor, or any agent that supports pre-tool hooks calls `parry check` before it runs a shell command, edits a file, or hits the network. Parry looks at the call, decides allow / confirm / block, and responds.
+Parry is a small guardrail that sits between your AI coding tools and your machine. Claude Code, Codex CLI, and Cursor can call `parry check` before running a supported tool. Parry looks at the call, decides allow / confirm / block, and responds.
 
 ## Why bother
 
 Modern agents run shell commands, send HTTP requests, edit files, and chain tools together. Most of the time that's fine. Sometimes the model misreads context, or scraped input nudges it toward something you didn't ask for. A guardrail written as a natural language instruction lives inside the same model it's trying to protect, which means the same model can be talked out of it.
 
-Parry runs in a separate process with deterministic rules, so the agent can't reason around it or edit its policy. If Parry ever crashes, the hook exits non-zero and the call is blocked.
+Parry runs in a separate process and evaluates each call it receives using deterministic rules.
 
 ## Install
 
@@ -24,7 +24,7 @@ brew install kkd16/tap/parry
 parry init
 ```
 
-`parry init` is a short interactive wizard. It drops a default policy in `~/.parry/`, then offers to install pre-tool hooks for any agents it detects (currently Claude Code and Cursor), and optionally wires up a notification provider so you can approve or deny risky calls from your phone. You can skip either step and come back later.
+`parry init` is a short interactive wizard. It drops a default policy in `~/.parry/`, then offers to install pre-tool hooks for Claude Code, Codex CLI, and Cursor. An optional notification provider lets you approve or deny risky calls from your phone. You can skip either step and come back later.
 
 Once it is set up, start the dashboard to see what your agent has been doing:
 
@@ -35,16 +35,25 @@ parry dashboard
 
 The dashboard is a small React app embedded in the binary. No separate install, everything stays local.
 
+### Codex CLI
+
+Run `parry config hook codex`, then review and trust the hook in Codex CLI with `/hooks`. Review it again if Codex flags a change after reinstalling.
+
+Parry installs a user-level `PreToolUse` hook in `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`). If the user `config.toml` already declares the Parry hook, the installer uses that registration. Codex combines matching hooks across sources and applies its usual configuration precedence. [Codex hooks](https://learn.chatgpt.com/docs/hooks#where-codex-looks-for-hooks) · [Codex configuration precedence](https://learn.chatgpt.com/docs/config-file/config-basic#configuration-precedence)
+
+Parry checks shell calls and all `apply_patch` targets, using the working directory Codex reports. MCP and other unmapped tools use Parry's default action when Codex dispatches the hook. Codex still applies its sandbox, approval flow, and other trusted hooks. Hosted tools such as web search are outside local hook coverage. [Codex tool coverage](https://learn.chatgpt.com/docs/hooks#tool-coverage)
+
+Parry installs the hook with `onFailure: "block"`, which Codex CLI 0.173.0 and later honor. Earlier versions still honor explicit denials and exit code 2. [Codex CLI 0.173.0 release notes](https://github.com/openai/codex/releases/tag/rust-v0.173.0)
+
 ## How check mode works
 
-Your agent's pre-tool hook pipes a JSON tool call into `parry check` and reads the exit code.
+Your agent's pre-tool hook pipes a JSON tool call into `parry check` and reads the response for its hook protocol. A Parry allow continues through the agent's native permission checks.
 
 ```bash
-echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}' | parry check
-# exit code 2 means blocked
+echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}' | parry check --agent codex
 ```
 
-Evaluation is pure Go and makes no network calls. If the binary crashes, the non-zero exit keeps the hook blocked.
+Policy evaluation runs locally. In enforce mode, Parry sends the agent a denial for blocked calls. A notification provider may use the network for confirmations.
 
 ## Actions
 
@@ -155,9 +164,9 @@ Run `parry validate` after editing to catch typos and unknown fields. See [docs/
 1. **Deterministic.** The engine makes yes/no decisions. No LLM in the enforcement path.
 2. **Observe before enforce.** New installs start in observe mode so you can see the data before trusting the rules.
 3. **Classify by consequence.** Policy talks about what happens if a call goes wrong, not which tool made it.
-4. **Out of process.** The agent can't override or ignore Parry.
+4. **Out of process.** The hook evaluates calls separately from the model.
 5. **Local first.** Data stays on your machine. No telemetry.
-6. **Fail closed.** If Parry crashes, the call is blocked.
+6. **Blocking errors.** Parry exits with status 2 and a reason on stderr if it cannot parse a call or load the policy. The agent's hook runtime handles launch failures and timeouts.
 
 ## Development
 

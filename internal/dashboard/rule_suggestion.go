@@ -4,10 +4,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/policy"
 	"github.com/kkd16/parry/internal/shellparse"
 	"github.com/kkd16/parry/internal/store"
@@ -73,13 +75,13 @@ func suggestRule(ev *store.EventRow, p *policy.Policy, action policy.Action) rul
 }
 
 func suggestShellRule(ev *store.EventRow, p *policy.Policy, action policy.Action) ruleSuggestion {
-	cmd := suggestionCommand(ev, p, action)
-	if hasShellCommandText(ev) {
-		if suggestion, ok := preRuleShellSuggestion(cmd, action, p); ok {
-			return suggestion
-		}
+	explanation := p.Explain(check.ToolShell, ev.ToolInput)
+	if suggestion, ok := preRuleShellSuggestion(explanation, action); ok {
+		return suggestion
 	}
 
+	selected := suggestionCommand(ev, p, explanation.Commands, action)
+	cmd := selected.Command
 	entry := policy.RuleEntry{Binary: cmd.Binary}
 	if entry.Binary == "" {
 		return ruleSuggestion{
@@ -97,18 +99,13 @@ func suggestShellRule(ev *store.EventRow, p *policy.Policy, action policy.Action
 		Tool:      "shell",
 		Action:    string(action),
 		YAML:      shellRuleYAML(action, entry),
-		Duplicate: p.ShellCommandAction(cmd) == action,
+		Duplicate: selected.Action == action,
 		Warning:   shellWarning(entry),
 	}
 }
 
-func hasShellCommandText(ev *store.EventRow) bool {
-	command, _ := ev.ToolInput["command"].(string)
-	return command != ""
-}
-
-func preRuleShellSuggestion(cmd shellparse.Command, action policy.Action, p *policy.Policy) (ruleSuggestion, bool) {
-	if !cmd.Resolved {
+func preRuleShellSuggestion(explanation policy.Explanation, action policy.Action) (ruleSuggestion, bool) {
+	if explanation.Unresolved {
 		return ruleSuggestion{
 			Tool:      "shell",
 			Action:    string(action),
@@ -118,9 +115,9 @@ func preRuleShellSuggestion(cmd shellparse.Command, action policy.Action, p *pol
 		}, true
 	}
 
-	if path, ok := commandProtectedPath(cmd, p); ok {
+	if hit := explanation.Protected; hit != nil {
 		if action == policy.Block {
-			yaml := "protected_paths:\n  - " + yamlScalar(path) + "\n"
+			yaml := "protected_paths:\n  - " + yamlScalar(hit.Arg) + "\n"
 			return ruleSuggestion{
 				Tool:      "shell",
 				Action:    string(action),
@@ -141,59 +138,27 @@ func preRuleShellSuggestion(cmd shellparse.Command, action policy.Action, p *pol
 	return ruleSuggestion{}, false
 }
 
-func commandProtectedPath(cmd shellparse.Command, p *policy.Policy) (string, bool) {
-	for _, arg := range cmd.Positional {
-		if arg != "" && p.AnyPathProtected([]string{arg}) {
-			return arg, true
-		}
-	}
-	return "", false
-}
-
-func suggestionCommand(ev *store.EventRow, p *policy.Policy, action policy.Action) shellparse.Command {
-	command, _ := ev.ToolInput["command"].(string)
-	if command == "" {
-		return shellparse.Command{Binary: ev.Binary, Resolved: ev.Binary != ""}
-	}
-	cmds := shellparse.Parse(command)
-	if len(cmds) == 0 {
-		return shellparse.Command{Binary: ev.Binary, Resolved: ev.Binary != ""}
+func suggestionCommand(ev *store.EventRow, p *policy.Policy, commands []policy.CommandExplanation, action policy.Action) policy.CommandExplanation {
+	if len(commands) == 0 {
+		cmd := shellparse.Command{Binary: ev.Binary, Resolved: ev.Binary != ""}
+		return policy.CommandExplanation{Command: cmd, Action: p.ShellCommandAction(cmd)}
 	}
 
 	triggerAction := policy.Action(ev.Action)
 	if !isSuggestionAction(triggerAction) {
 		triggerAction = action
 	}
-	if cmd, ok := commandForAction(cmds, p, triggerAction); ok {
-		return cmd
-	}
-
-	for _, cmd := range cmds {
-		if cmd.Binary == ev.Binary {
-			return cmd
+	for _, command := range commands {
+		if command.Action == triggerAction {
+			return command
 		}
 	}
-	return cmds[0]
-}
-
-func commandForAction(cmds []shellparse.Command, p *policy.Policy, action policy.Action) (shellparse.Command, bool) {
-	if action == policy.Block {
-		for _, cmd := range cmds {
-			if !cmd.Resolved {
-				return cmd, true
-			}
-			if _, ok := commandProtectedPath(cmd, p); ok {
-				return cmd, true
-			}
+	for _, command := range commands {
+		if command.Binary == ev.Binary {
+			return command
 		}
 	}
-
-	for _, cmd := range cmds {
-		if p.ShellCommandAction(cmd) == action {
-			return cmd, true
-		}
-	}
-	return shellparse.Command{}, false
+	return commands[0]
 }
 
 func positionalPrefix(rule, cmd []string) bool {
@@ -292,7 +257,18 @@ func shellWarning(entry policy.RuleEntry) string {
 }
 
 func suggestFileRule(ev *store.EventRow, p *policy.Policy, action policy.Action, tool string) ruleSuggestion {
+	input := ev.ToolInput
+	if ev.File != "" && input["path"] == nil && input["paths"] == nil {
+		input = make(map[string]any, len(ev.ToolInput)+1)
+		maps.Copy(input, ev.ToolInput)
+		input["path"] = ev.File
+	}
+	explanation := p.Explain(check.CanonicalTool(tool), input)
 	target := fileSuggestionTarget(ev)
+	if hit := explanation.Protected; hit != nil {
+		target = hit.Arg
+	}
+	duplicate := explanation.Action == action
 
 	if action == policy.Block && target != "" {
 		yaml := "protected_paths:\n  - " + yamlScalar(target) + "\n"
@@ -300,7 +276,7 @@ func suggestFileRule(ev *store.EventRow, p *policy.Policy, action policy.Action,
 			Tool:      tool,
 			Action:    string(action),
 			YAML:      yaml,
-			Duplicate: fileActionCovered(p, tool, action, target),
+			Duplicate: duplicate,
 			Warning:   "protected_paths applies across shell, file reads, and file edits.",
 		}
 	}
@@ -314,7 +290,7 @@ func suggestFileRule(ev *store.EventRow, p *policy.Policy, action policy.Action,
 		Tool:      tool,
 		Action:    string(action),
 		YAML:      yaml,
-		Duplicate: fileActionCovered(p, tool, action, target),
+		Duplicate: duplicate,
 		Warning:   warning,
 	}
 }
@@ -328,13 +304,6 @@ func fileSuggestionTarget(ev *store.EventRow) string {
 	}
 	glob, _ := ev.ToolInput["glob"].(string)
 	return glob
-}
-
-func fileActionCovered(p *policy.Policy, tool string, action policy.Action, target string) bool {
-	if target != "" && p.AnyPathProtected([]string{target}) {
-		return action == policy.Block
-	}
-	return p.ToolDefaultAction(tool) == action
 }
 
 func yamlInlineList(values []string) string {

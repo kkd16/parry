@@ -14,12 +14,15 @@ type cursorResponse struct {
 	AgentMessage string `json:"agent_message,omitempty"`
 }
 
+var cursorHookOptions = map[string]any{"failClosed": true, "timeout": hookTimeoutSeconds}
+
 var cursorAgent = &check.HookAgent{
 	AgentName: "cursor",
 	EventName: "preToolUse",
 	ToolMapping: map[string]check.CanonicalTool{
 		"Shell":  check.ToolShell,
 		"Read":   check.ToolFileRead,
+		"Glob":   check.ToolFileRead,
 		"Write":  check.ToolFileEdit,
 		"Grep":   check.ToolFileRead,
 		"Delete": check.ToolFileEdit,
@@ -34,22 +37,18 @@ var cursorAgent = &check.HookAgent{
 }
 
 var cursorConfigurer = &setup.HookConfigurer{
-	AgentName: "cursor",
-	RelPath:   []string{".cursor", "hooks.json"},
-	EventKey:  "preToolUse",
-	MatchEntry: func(entry map[string]any) bool {
-		cmd, _ := entry["command"].(string)
-		return cmd == "parry check"
-	},
-	BuildEntry: func() any {
-		return map[string]any{
-			"command":    "parry check",
-			"failClosed": true,
+	Name:     "cursor",
+	Path:     func() (string, error) { return setup.HomePath(".cursor/hooks.json") },
+	EventKey: "preToolUse",
+	MatchHandler: func(entry map[string]any) map[string]any {
+		if entry["command"] == hookCommand {
+			return entry
 		}
+		return nil
 	},
-	PreInject: func(data map[string]any) {
-		if _, ok := data["version"]; !ok {
-			data["version"] = float64(1)
-		}
+	UpdateHandler: func(handler map[string]any) bool {
+		return addHookDefaults(handler, cursorHookOptions)
 	},
+	Entry:    commandHook(hookCommand, cursorHookOptions),
+	Defaults: map[string]any{"version": 1},
 }

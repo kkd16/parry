@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/notify"
@@ -25,20 +26,18 @@ func confirmViaNotify(parent context.Context, p *policy.Policy, tc *check.ToolCa
 	}
 
 	timeout := p.Notifications.ParseTimeout()
+	if deadline, ok := parent.Deadline(); ok {
+		timeout = min(timeout, max(0, time.Until(deadline)))
+	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-
-	cmd, _ := tc.ToolInput["command"].(string)
-	if cmd == "" {
-		cmd = tc.RawName
-	}
 
 	ui.Progress(fmt.Sprintf("waiting for confirmation (%s timeout)...", timeout))
 
 	approved, err := confirmer.Confirm(ctx, notify.ConfirmRequest{
 		Tool:    string(tc.Tool),
 		RawName: tc.RawName,
-		Command: cmd,
+		Command: tc.Summary(),
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {

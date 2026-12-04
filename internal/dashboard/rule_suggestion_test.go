@@ -321,6 +321,23 @@ rules:
 	}
 }
 
+func TestSuggestRuleUsesCodexPathDecision(t *testing.T) {
+	p := &policy.Policy{DefaultAction: policy.Allow, ProtectedPaths: []string{"/repo/private.txt"}}
+	for _, event := range []*store.EventRow{
+		{ToolName: "shell", ToolInput: map[string]any{"command": "cat private.txt", "workdir": "/repo"}},
+		{ToolName: "file_read", File: "private.txt", ToolInput: map[string]any{"path": "private.txt", "workdir": "/repo"}},
+		{ToolName: "file_edit", File: "first.txt", ToolInput: map[string]any{
+			"paths": []any{"first.txt", "private.txt"}, "workdir": "/repo",
+		}},
+	} {
+		t.Run(event.ToolName, func(t *testing.T) {
+			suggestion := suggestRule(event, p, policy.Block)
+			require.True(t, suggestion.Duplicate)
+			require.Contains(t, suggestion.YAML, `"/repo/private.txt"`)
+		})
+	}
+}
+
 func TestHandleRuleSuggestionErrors(t *testing.T) {
 	srv := newTestServer(t)
 

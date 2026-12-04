@@ -2,26 +2,28 @@ package runtime
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/kkd16/parry/internal/policy"
 	"github.com/kkd16/parry/internal/store"
 	"github.com/kkd16/parry/internal/ui"
 )
 
-func applyRateLimit(s *store.Store, p *policy.Policy, v Verdict) Verdict {
-	window := p.RateLimit.ParseWindow()
-	count, err := s.CountSince(store.Session(), time.Now().UTC().Add(-window))
+func recordWithRateLimit(s *store.Store, limit *policy.RateLimit, v Verdict, event store.Event) Verdict {
+	count, err := s.RecordEventWithLimit(event, limit.ParseWindow(), limit.Max, string(limit.OnExceed))
 	if err != nil {
-		ui.Warn(fmt.Sprintf("checking rate limit: %v", err))
-		return v
+		ui.Warn(fmt.Sprintf("checking and recording rate limit: %v", err))
+		return rateLimitUnavailable()
 	}
-	if count >= p.RateLimit.Max {
+	if count >= limit.Max {
 		return Verdict{
-			Action:  string(p.RateLimit.OnExceed),
+			Action:  string(limit.OnExceed),
 			Respond: "deny",
-			Message: fmt.Sprintf("Rate limit exceeded: %d/%d in %s", count, p.RateLimit.Max, p.RateLimit.Window),
+			Message: fmt.Sprintf("Rate limit exceeded: %d/%d in %s", count, limit.Max, limit.Window),
 		}
 	}
 	return v
+}
+
+func rateLimitUnavailable() Verdict {
+	return Verdict{Action: "block", Respond: "deny", Message: "Parry could not verify the configured rate limit"}
 }

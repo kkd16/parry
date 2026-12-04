@@ -76,25 +76,17 @@ func TestRecordEvent_PreservesEmptyFields(t *testing.T) {
 	require.Equal(t, "", rows[0].Workdir)
 }
 
-func TestCountSince(t *testing.T) {
+func TestRecordEventWithLimitCountsBySession(t *testing.T) {
 	s := openTempStore(t)
 
 	seedN(t, s, 5, withSession("session-A"))
 	seedN(t, s, 3, withSession("session-B"))
 
-	now := time.Now().UTC()
-
-	a, err := s.CountSince("session-A", now.Add(-time.Minute))
-	require.NoError(t, err)
-	require.Equal(t, 5, a)
-
-	b, err := s.CountSince("session-B", now.Add(-time.Minute))
-	require.NoError(t, err)
-	require.Equal(t, 3, b)
-
-	c, err := s.CountSince("session-C", now.Add(-time.Minute))
-	require.NoError(t, err)
-	require.Equal(t, 0, c)
+	for session, want := range map[string]int{"session-A": 5, "session-B": 3, "session-C": 0} {
+		count, err := s.RecordEventWithLimit(makeEvent(withSession(session)), time.Minute, 5, "block")
+		require.NoError(t, err)
+		require.Equal(t, want, count, session)
+	}
 }
 
 func TestGetEvent(t *testing.T) {

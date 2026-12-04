@@ -1,94 +1,41 @@
-# Hook Payloads
+# Hook payloads
 
-Real payloads captured from tool hooks. Reference for building parsers.
+Parry receives one JSON object on stdin. The agent sets `hook_event_name`, `tool_name`, and `tool_input`. Parry uses the reported working directory to resolve relative paths.
+
+| Agent | Event | User config | Allow response |
+| --- | --- | --- | --- |
+| Claude Code | `PreToolUse` | `$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude/settings.json` | Empty stdout |
+| Codex CLI | `PreToolUse` | `$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json` | Empty stdout |
+| Cursor | `preToolUse` | `~/.cursor/hooks.json` | `{"permission":"allow"}` |
+
+Allow responses let the agent continue through its native permission checks.
+
+## Claude Code and Codex CLI
+
+Both report shell calls as `Bash` with `tool_input.command`. Claude Code also reports shell-based `Monitor` calls and sends `tool_input.notebook_path` for notebook edits. Tools requiring a different parser, such as PowerShell, use the policy’s default action. [Claude Code hooks](https://code.claude.com/docs/en/hooks#pretooluse)
+
+Codex reports native patches as `apply_patch` with the patch text in `tool_input.command`. Its `turn_id` distinguishes auto-detected payloads from Claude Code's. Parry's installed Codex hook also selects the protocol with `--agent codex`. [Codex hooks](https://learn.chatgpt.com/docs/hooks#pretooluse)
+
+Both accept the same denial response with exit status 0.
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Blocked by Parry"
+  }
+}
+```
+
+`onFailure: "block"` covers hook failures on Claude Code 2.1.295 and Codex CLI 0.173.0 and later. Earlier versions can still block on explicit denials and exit code 2. [Claude Code failure handling](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails) · [Codex CLI release notes](https://github.com/openai/codex/releases/tag/rust-v0.173.0)
 
 ## Cursor
 
-### preToolUse
-
-Cursor fires `preToolUse` before any tool execution (shell, file read, file write, MCP, etc.).
-
-**Input (stdin):**
+Cursor reports `Shell` with `tool_input.command`. It can supply the tool directory as `tool_input.working_directory` or `tool_input.cwd`. Parry also recognizes `Read`, `Glob`, `Grep`, `Write`, and `Delete`. [Hook payload reference](https://docs.grok.com/build/agents-window/hooks#pretooluse) · [Cursor CLI release notes](https://prod.cursor.com/docs/release-notes)
 
 ```json
-{
-  "conversation_id": "abc-123",
-  "generation_id": "abc-123",
-  "model": "claude-4.6-opus-high-thinking",
-  "tool_name": "Shell",
-  "tool_input": {
-    "command": "npm test",
-    "working_directory": "/home/user/project"
-  },
-  "tool_use_id": "abc123",
-  "cwd": "/home/user/project",
-  "hook_event_name": "preToolUse",
-  "cursor_version": "2026.03.11-6dfa30c",
-  "workspace_roots": ["/home/user/project"],
-  "user_email": "user@example.com",
-  "transcript_path": "/home/user/.cursor/projects/project/agent-transcripts/abc-123/abc-123.jsonl"
-}
+{"permission":"deny","user_message":"Blocked by Parry","agent_message":"Blocked by Parry"}
 ```
 
-Tool names: `Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task`, and MCP tools.
-
-**Response (stdout):**
-
-```json
-{"permission": "allow"}
-```
-
-```json
-{"permission": "deny", "user_message": "Blocked by Parry"}
-```
-
-## Claude Code
-
-### PreToolUse
-
-Researched 2026-03-22 from Claude Code hooks documentation.
-
-**Input (stdin):**
-
-```json
-{
-  "hook_event_name": "PreToolUse",
-  "tool_name": "Bash",
-  "tool_input": {
-    "command": "npm test",
-    "description": "Run tests",
-    "timeout": 120000
-  },
-  "session_id": "abc123",
-  "transcript_path": "/Users/user/.claude/projects/project/transcript.jsonl",
-  "cwd": "/Users/user/project",
-  "permission_mode": "default",
-  "tool_use_id": "toolu_01ABC123",
-  "agent_id": "unique-subagent-id",
-  "agent_type": "Explore"
-}
-```
-
-Tool names: `Bash`, `Write`, `Edit`, `Read`, `Glob`, `Grep`, `Agent`, `WebSearch`, `WebFetch`, `NotebookEdit`, plus MCP tool names.
-
-Tool input varies by tool:
-- **Bash**: `{"command": "...", "description": "...", "timeout": 120000}`
-- **Write**: `{"file_path": "/path/to/file", "content": "..."}`
-- **Edit**: `{"file_path": "/path/to/file", "old_string": "...", "new_string": "..."}`
-- **Read**: `{"file_path": "/path/to/file", "offset": 10, "limit": 50}`
-- **Glob**: `{"pattern": "*.js", "path": "/path/to/search"}`
-- **Grep**: `{"pattern": "regex", "path": "/path/to/search"}`
-
-**Response (stdout):**
-
-```json
-{"decision": "allow"}
-```
-
-```json
-{"decision": "block", "reason": "Blocked by Parry"}
-```
-
-Exit codes: 0 = success (parse stdout JSON), 2 = blocking error (stderr becomes error message).
-
- 
+Parry's Cursor hook sets `failClosed: true` and exits with status 0 when returning JSON.

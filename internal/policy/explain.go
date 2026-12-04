@@ -1,6 +1,8 @@
 package policy
 
 import (
+	"path/filepath"
+
 	"github.com/kkd16/parry/internal/check"
 	"github.com/kkd16/parry/internal/shellparse"
 )
@@ -13,9 +15,10 @@ type MatchedRule struct {
 }
 
 type CommandExplanation struct {
-	Binary  string      `json:"binary"`
-	Action  Action      `json:"action"`
-	Matched MatchedRule `json:"matched"`
+	Command shellparse.Command `json:"-"`
+	Binary  string             `json:"binary"`
+	Action  Action             `json:"action"`
+	Matched MatchedRule        `json:"matched"`
 }
 
 type ProtectedHit struct {
@@ -42,6 +45,9 @@ func (p *Policy) Explain(tool check.CanonicalTool, toolInput map[string]any) Exp
 		Default: p.ToolDefaultAction(string(tool)),
 	}
 	ex.Action = ex.Default
+	workdir, _ := toolInput["workdir"].(string)
+	var cmds []shellparse.Command
+	var paths []string
 
 	switch tool {
 	case check.ToolShell:
@@ -50,51 +56,59 @@ func (p *Policy) Explain(tool check.CanonicalTool, toolInput map[string]any) Exp
 			return ex
 		}
 
-		cmds := shellparse.Parse(cmd)
-
+		cmds = shellparse.Parse(cmd)
 		if shellparse.HasUnresolved(cmds) {
 			ex.Unresolved = true
 			ex.Action = Block
 			return ex
 		}
 
-		args := shellparse.ExtractArgs(cmds)
-		if pattern, arg, ok := p.FirstProtected(args); ok {
-			ex.Protected = &ProtectedHit{Pattern: pattern, Arg: arg}
-			ex.Action = Block
-			return ex
-		}
-
-		if len(cmds) > 0 {
-			var worst Action
-			for _, c := range cmds {
-				ce := p.explainShellCommand(c)
-				worst = strictest(worst, ce.Action)
-				ex.Commands = append(ex.Commands, ce)
-			}
-			ex.Action = worst
-		}
-
+		paths = pathCandidates(shellparse.ExtractArgs(cmds), workdir)
 	case check.ToolFileEdit, check.ToolFileRead:
 		for _, key := range []string{"path", "glob"} {
-			v, _ := toolInput[key].(string)
-			if v == "" {
-				continue
-			}
-			if pattern, arg, ok := p.FirstProtected([]string{v}); ok {
-				ex.Protected = &ProtectedHit{Pattern: pattern, Arg: arg}
-				ex.Action = Block
-				return ex
+			if v, _ := toolInput[key].(string); v != "" {
+				paths = append(paths, v)
 			}
 		}
+		paths = pathCandidates(append(paths, check.PathList(toolInput["paths"])...), workdir)
+		paths = append(paths, check.PathList(toolInput["resolved_paths"])...)
+	}
+	if pattern, arg, ok := p.FirstProtected(paths); ok {
+		ex.Protected = &ProtectedHit{Pattern: pattern, Arg: arg}
+		ex.Action = Block
+		return ex
+	}
+	if len(cmds) > 0 {
+		var worst Action
+		for _, cmd := range cmds {
+			ce := p.explainShellCommand(cmd)
+			worst = strictest(worst, ce.Action)
+			ex.Commands = append(ex.Commands, ce)
+		}
+		ex.Action = worst
 	}
 
 	return ex
 }
 
+func pathCandidates(paths []string, workdir string) []string {
+	candidates := make([]string, 0, 2*len(paths))
+	hasWorkdir := filepath.IsAbs(workdir)
+	for _, path := range paths {
+		candidates = append(candidates, path)
+		if hasWorkdir && !filepath.IsAbs(path) {
+			candidates = append(candidates, filepath.Join(workdir, path))
+		}
+		if clean := filepath.Clean(path); clean != path {
+			candidates = append(candidates, clean)
+		}
+	}
+	return candidates
+}
+
 func (p *Policy) explainShellCommand(cmd shellparse.Command) CommandExplanation {
 	fallback := p.ToolDefaultAction("shell")
-	ce := CommandExplanation{Binary: cmd.Binary}
+	ce := CommandExplanation{Command: cmd, Binary: cmd.Binary}
 
 	rule := p.Rules["shell"]
 	if rule == nil {

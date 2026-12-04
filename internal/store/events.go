@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -51,6 +52,9 @@ func NewEvent(tc *check.ToolCall, action, mode string) Event {
 		RawName:   tc.RawName,
 		Workdir:   Workdir(),
 	}
+	if workdir, _ := tc.ToolInput["workdir"].(string); tc.Tool != check.ToolUnknown && filepath.IsAbs(workdir) {
+		e.Workdir = workdir
+	}
 	if cmd, ok := tc.ToolInput["command"].(string); ok && cmd != "" {
 		cmds := shellparse.Parse(cmd)
 		if len(cmds) > 0 {
@@ -59,6 +63,10 @@ func NewEvent(tc *check.ToolCall, action, mode string) Event {
 	}
 	if p, ok := tc.ToolInput["path"].(string); ok {
 		e.File = p
+	} else if tc.Tool == check.ToolFileEdit {
+		if paths := check.PathList(tc.ToolInput["paths"]); len(paths) > 0 {
+			e.File = paths[0]
+		}
 	}
 	return e
 }
@@ -78,12 +86,20 @@ var allowedSortCols = map[string]string{
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (s *Store) RecordEvent(e Event) error {
+	return recordEvent(s.db, e)
+}
+
+type eventWriter interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+func recordEvent(db eventWriter, e Event) error {
 	inputJSON, err := json.Marshal(e.ToolInput)
 	if err != nil {
 		return fmt.Errorf("marshaling tool_input: %w", err)
 	}
 
-	_, err = s.db.Exec(
+	_, err = db.Exec(
 		`INSERT INTO events (timestamp, tool_name, tool_input, action, would_action, session, mode, raw_name, binary, file, workdir)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		time.Now().UTC().Format(time.RFC3339),
@@ -104,14 +120,26 @@ func (s *Store) RecordEvent(e Event) error {
 	return nil
 }
 
-func (s *Store) CountSince(session string, since time.Time) (int, error) {
-	var count int
-	err := s.db.QueryRow(
-		`SELECT COUNT(*) FROM events WHERE session = ? AND timestamp >= ?`,
-		session, since.UTC().Format(time.RFC3339),
-	).Scan(&count)
+func (s *Store) RecordEventWithLimit(e Event, window time.Duration, limit int, onExceed string) (int, error) {
+	tx, err := s.db.Begin()
 	if err != nil {
-		return 0, fmt.Errorf("counting events since %s: %w", since.Format(time.RFC3339), err)
+		return 0, fmt.Errorf("starting rate limit transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	since := time.Now().UTC().Add(-window).Format(time.RFC3339)
+	var count int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM events WHERE session = ? AND timestamp >= ?`, e.Session, since).Scan(&count); err != nil {
+		return 0, fmt.Errorf("counting events: %w", err)
+	}
+	if count >= limit {
+		e.Action = onExceed
+	}
+	if err := recordEvent(tx, e); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("committing rate limit transaction: %w", err)
 	}
 	return count, nil
 }

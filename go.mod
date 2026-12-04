@@ -3,6 +3,7 @@ module github.com/kkd16/parry
 go 1.27.4
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/alecthomas/kong v1.17.0
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
